@@ -1,4 +1,14 @@
 let _reloginInProgress = false;
+let _lastSessionCheck = 0;
+const SESSION_CHECK_COOLDOWN_MS = 10 * 1000;
+
+// the 401 can come from another system, ask the server if our session timed out
+// skip if just checked, the check's own 401 lands here too
+function checkSessionAfter401() {
+    if (Date.now() - _lastSessionCheck < SESSION_CHECK_COOLDOWN_MS) return;
+    _lastSessionCheck = Date.now();
+    waitForAuth().then(showDialogIfSessionTimedOut);
+}
 
 // jQuery's global ajax error event handler - https://api.jquery.com/Ajax_Events/
 jQuery(document).ajaxError(function (_event, request, _settings) {
@@ -20,8 +30,8 @@ jQuery(document).ajaxError(function (_event, request, _settings) {
             const { type } = getAuthSettingsForUser();
             const decrypted = user.authDecrypted;
 
-            // if decryption fails we have nothing for relogin
-            if (typeof decrypted === 'undefined') return;
+            // nothing to relog with (e.g. browser login without PIN)
+            if (!decrypted) return checkSessionAfter401();
 
             _reloginInProgress = true;
             if (type === 'saml') AppCacheLogonSaml.Relog(decrypted, process);

@@ -1284,7 +1284,8 @@ let AppCache = {
             url,
             headers,
             success: function (data, status, request) {
-                AppCache.hideGlobalAjaxError = true;
+                // let the global handler see the app's requests again
+                AppCache.hideGlobalAjaxError = false;
 
                 if (isExpectedResponseJs && typeof data === 'string' && data.trim().startsWith('<')) {
                     // SAP sends its logon page instead of the app
@@ -1372,6 +1373,9 @@ let AppCache = {
             },
             error: function (err) {
                 appCacheLog('getView 401 error', err);
+                setTimeout(function () {
+                    AppCache.hideGlobalAjaxError = false;
+                }, 100);
 
                 // a 401 from SAP is its own logon failing, our session is fine
                 if (err.status === 401 && err.getResponseHeader('sap-server')) {
@@ -1395,9 +1399,6 @@ let AppCache = {
                 }
 
                 AppCache.handleTileError(err.statusText, loadOptions);
-                setTimeout(function () {
-                    AppCache.hideGlobalAjaxError = false;
-                }, 100);
             }
         });
     },

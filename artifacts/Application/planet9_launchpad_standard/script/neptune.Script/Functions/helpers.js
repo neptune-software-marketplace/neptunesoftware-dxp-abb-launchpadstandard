@@ -784,22 +784,31 @@ function destroyTopAndSidebarOpenAppButtons() {
     AppCacheShellOpenApps.getItems().forEach((item) => item.destroy());
 }
 
-function hasUserLoggedOut() {
-    if (AppCache.isOffline || userIsNotLoggedIn()) {
-        startHasUserLoggedOutTimer();
-        return;
-    }
+function showDialogIfSessionTimedOut() {
+    if (AppCache.isOffline || userIsNotLoggedIn()) return;
 
     fetchUserInfo(
         () => {},
         ({ status }) => {
-            if (status === 401 && !refreshingAuth) {
+            // already locked or logged out, e.g. by the auto lock on resume
+            if (status === 401 && !refreshingAuth && !AppCache.isRestricted) {
                 diaSessionTimeout && diaSessionTimeout.open();
             }
         }
     );
+}
+
+function hasUserLoggedOut() {
+    showDialogIfSessionTimedOut();
     startHasUserLoggedOutTimer();
 }
+
+// timers don't run while the device sleeps, check when the user is back
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+    if (document.hidden) hiddenAt = Date.now();
+    else if (Date.now() - hiddenAt > 60 * 1000) showDialogIfSessionTimedOut();
+});
 
 // return the number of seconds to check if the user has logged out
 function calculateHasUserLoggedOutTimerInSecs() {
